@@ -1,6 +1,11 @@
 # Secure Cloud Storage
 This project's aim is to provide a secure cloud storage solution that ensures data privacy and integrity. We are building and securing a cloud object storage environment using tools like MinIO, Docker, and OpenSSL. The project will focus on implementing ecrypted storage, access control, and secure data transfer protocols.
 
+## Group 4 Members
+1. Calvin Gacheru 
+2. Justice Chawanda
+3. Samantha Masaki
+
 ---
 
 ## Phase 1: Setting Up the Environment
@@ -377,11 +382,11 @@ In this final phase, we will document the entire project, including the setup, c
 
 | Risk Description | Impact | Likelihood | Recommended Controls |
 |---|---|---|---|
-| Data Interception in Transit | High | Low | Enforce SSL/TLS certificates for secure communication between clients and the storage server[cite: 1]. |
-| Unauthorized Data Access (Lateral Movement) | High | Medium | Implement Role-Based Access Control (RBAC) policies to restrict access based on departmental roles[cite: 1]. |
-| Physical Data Theft / Disk Compromise | High | Low | Enable Server-Side Encryption (SSE) with a Key Management Service (KMS) to encrypt data at rest[cite: 1]. |
-| Unauthenticated Public Exposure | High | High | Disable anonymous access and require valid credentials for all MinIO server requests[cite: 1]. |
-| Administrative Interface Compromise | High | Medium | Separate Web Management Console traffic to a dedicated port (9001) and enforce strong credentials[cite: 1]. |
+| Data Interception in Transit | High | Low | Enforce SSL/TLS certificates for secure communication between clients and the storage server. |
+| Unauthorized Data Access (Lateral Movement) | High | Medium | Implement Role-Based Access Control (RBAC) policies to restrict access based on departmental roles. |
+| Physical Data Theft / Disk Compromise | High | Low | Enable Server-Side Encryption (SSE) with a Key Management Service (KMS) to encrypt data at rest. |
+| Unauthenticated Public Exposure | High | High | Disable anonymous access and require valid credentials for all MinIO server requests. |
+| Administrative Interface Compromise | High | Medium | Separate Web Management Console traffic to a dedicated port (9001) and enforce strong credentials. |
 
 ---
 
