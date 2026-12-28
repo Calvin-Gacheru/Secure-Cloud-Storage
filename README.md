@@ -17,7 +17,8 @@ The environment is intentionally simple so the security controls are easy to ins
 
 - `data_generator.py` creates the synthetic metadata dataset.
 - `minio-env/docker-compose.yml` starts a single MinIO container.
-- `minio-env/certs/` stores the TLS certificate and private key.
+- `minio-env/certs/` stores the TLS certificate and private key. You generate them locally; they are never committed.
+- `minio-env/.env` holds the passwords and KMS key. It is never committed; `minio-env/.env.example` is the template.
 - `minio-env/data/` persists bucket objects on the host.
 - `minio-binaries/mc` is used to create buckets, users, policies, and encryption settings.
 - `hr-policy.json` and `finance-policy.json` define bucket-level access controls.
@@ -63,7 +64,19 @@ openssl req -x509 -nodes -days 365 -newkey rsa:2048 \
 
 This creates a self-signed certificate for HTTPS access to the MinIO API and console.
 
-### 2. Start MinIO with Docker Compose
+### 2. Set your own credentials
+
+From the project root, copy the template and replace every value in `minio-env/.env` with one you generate:
+
+```bash
+cp minio-env/.env.example minio-env/.env
+openssl rand -hex 16                              # use for each password
+echo "my-minio-key:$(openssl rand -base64 32)"    # use for MINIO_KMS_SECRET_KEY
+```
+
+Keep the KMS key safe: objects encrypted with it cannot be read without it.
+
+### 3. Start MinIO with Docker Compose
 
 The MinIO service is defined in `minio-env/docker-compose.yml`.
 
@@ -74,7 +87,7 @@ docker compose up -d
 
 If your system only has the legacy binary, use `docker-compose up -d` instead.
 
-### 3. Verify the service is running
+### 4. Verify the service is running
 
 ```bash
 docker ps
@@ -109,13 +122,19 @@ The resulting CSV is written to `document_metadata.csv`.
 
 ### MinIO Client Setup
 
+Load your credentials into the shell first, from the project root:
+
+```bash
+set -a; source minio-env/.env; set +a
+```
+
 ```bash
 curl https://dl.min.io/client/mc/release/linux-amd64/mc \
   --create-dirs -o $HOME/minio-binaries/mc
 chmod +x $HOME/minio-binaries/mc
 export PATH=$PATH:$HOME/minio-binaries/
 
-./mc alias set localminio https://127.0.0.1:9000 admin4030 SuperSecurePassword123! --insecure
+./mc alias set localminio https://127.0.0.1:9000 "$MINIO_ROOT_USER" "$MINIO_ROOT_PASSWORD" --insecure
 ```
 
 ### Create Department Buckets and Users
@@ -124,8 +143,8 @@ export PATH=$PATH:$HOME/minio-binaries/
 ./mc mb localminio/hr-data --insecure
 ./mc mb localminio/finance-data --insecure
 
-./mc admin user add localminio HR_User HRPwd123! --insecure
-./mc admin user add localminio Finance_User FinPwd123! --insecure
+./mc admin user add localminio HR_User "$HR_USER_PASSWORD" --insecure
+./mc admin user add localminio Finance_User "$FINANCE_USER_PASSWORD" --insecure
 ```
 
 ### Apply RBAC Policies
@@ -166,13 +185,13 @@ Repeat the same approach for the Finance user with `finance-policy.json`.
 
 ### Enable Server-Side Encryption
 
-The Docker Compose file includes the KMS secret key needed for SSE-S3:
+Docker Compose reads the KMS secret key needed for SSE-S3 from `minio-env/.env`:
 
 ```yaml
 environment:
-  - MINIO_ROOT_USER=admin4030
-  - MINIO_ROOT_PASSWORD=SuperSecurePassword123!
-  - MINIO_KMS_SECRET_KEY=my-minio-key:XTp6urxoHlNxgBq5trWkKsV1k1HXZro358VQx4Mw97I=
+  - MINIO_ROOT_USER=${MINIO_ROOT_USER:?set in .env}
+  - MINIO_ROOT_PASSWORD=${MINIO_ROOT_PASSWORD:?set in .env}
+  - MINIO_KMS_SECRET_KEY=${MINIO_KMS_SECRET_KEY:?set in .env}
 ```
 
 After restarting the container, enable auto encryption on each bucket:
@@ -205,7 +224,7 @@ The documentation demonstrates six checks that validate the environment:
 ### Sample Verification Commands
 
 ```bash
-./minio-binaries/mc alias set hruser https://127.0.0.1:9000 HR_User HRPwd123! --insecure
+./minio-binaries/mc alias set hruser https://127.0.0.1:9000 HR_User "$HR_USER_PASSWORD" --insecure
 ./minio-binaries/mc cp document_metadata.csv hruser/hr-data/ --insecure
 ./minio-binaries/mc ls hruser/finance-data/ --insecure
 curl http://127.0.0.1:9000

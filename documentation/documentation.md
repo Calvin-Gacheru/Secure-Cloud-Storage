@@ -105,6 +105,9 @@ openssl req -x509 -nodes -days 365 -newkey rsa:2048 \
 - Why we do this: Generating SSL/TLS certificates is crucial for encrypting data in transit. It ensures that any data sent between the client and the server is secure and cannot be intercepted by malicious actors. 
 
 2) **Creating the Docker Compose File**
+
+Passwords and the KMS key live in `minio-env/.env`, which is never committed. Copy `minio-env/.env.example` and generate your own values. Before running the `mc` commands below, load them with `set -a; source minio-env/.env; set +a` from the project root.
+
 ```yaml
 version: '3.8'
 
@@ -116,8 +119,8 @@ services:
       - "9000:9000" 
       - "9001:9001" 
     environment:
-      - MINIO_ROOT_USER=admin4030
-      - MINIO_ROOT_PASSWORD=SuperSecurePassword123!
+      - MINIO_ROOT_USER=${MINIO_ROOT_USER:?set in .env}
+      - MINIO_ROOT_PASSWORD=${MINIO_ROOT_PASSWORD:?set in .env}
     volumes:
       - ./data:/data
       - ./certs:/root/.minio/certs
@@ -179,7 +182,7 @@ curl https://dl.min.io/client/mc/release/linux-amd64/mc \
 chmod +x $HOME/minio-binaries/mc
 export PATH=$PATH:$HOME/minio-binaries/
 
-./mc alias set localminio https://127.0.0.1:9000 admin4030 SuperSecurePassword123! --insecure
+./mc alias set localminio https://127.0.0.1:9000 "$MINIO_ROOT_USER" "$MINIO_ROOT_PASSWORD" --insecure
 ```
 
 2. Secure Storage and User Creation
@@ -189,8 +192,8 @@ We created isolated logical containers (buckets) for department data and provisi
 ./mc mb localminio/hr-data --insecure
 ./mc mb localminio/finance-data --insecure
 
-./mc admin user add localminio HR_User HRPwd123! --insecure
-./mc admin user add localminio Finance_User FinPwd123! --insecure
+./mc admin user add localminio HR_User "$HR_USER_PASSWORD" --insecure
+./mc admin user add localminio Finance_User "$FINANCE_USER_PASSWORD" --insecure
 ```
 ![alt text](image-2.png)
 
@@ -236,13 +239,13 @@ This JSON policy allows the HR_User to perform any action on the `hr-data` bucke
 
 4. Server-Side Encryption (SSE)
 
-We configured Server-Side Encryption using a Key Management Service (KMS) to ensure data is encrypted at rest.  Add the KMS secret key to `docker-compose.yml`
+We configured Server-Side Encryption using a Key Management Service (KMS) to ensure data is encrypted at rest.  Set the KMS secret key in `minio-env/.env`, which `docker-compose.yml` reads
 
 ```yaml
 environment:
-      - MINIO_ROOT_USER=admin4030
-      - MINIO_ROOT_PASSWORD=SuperSecurePassword123!
-      - MINIO_KMS_SECRET_KEY=my-minio-key:K7MDENG/bPxRfiCYzU+z7aQxYx1EXAMPLEKEY=
+      - MINIO_ROOT_USER=${MINIO_ROOT_USER:?set in .env}
+      - MINIO_ROOT_PASSWORD=${MINIO_ROOT_PASSWORD:?set in .env}
+      - MINIO_KMS_SECRET_KEY=${MINIO_KMS_SECRET_KEY:?set in .env}
 ```
 
 - Restart the containers and enforce automatic SSE on the buckets:
@@ -272,7 +275,7 @@ This section documents six security tests validating the controls implemented in
 - **Procedure**: Configure the client alias for HR_User and upload document_metadata.csv to the hr-data bucket.  
 
 ```bash
-./minio-binaries/mc alias set hruser https://127.0.0.1:9000 HR_User HRPwd123! --insecure
+./minio-binaries/mc alias set hruser https://127.0.0.1:9000 HR_User "$HR_USER_PASSWORD" --insecure
 ./minio-binaries/mc cp document_metadata.csv hruser/hr-data/ --insecure
 ```
 - **Expected Result**: The file upload completes successfully.  
