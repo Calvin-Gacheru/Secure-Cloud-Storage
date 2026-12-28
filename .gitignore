@@ -14,3 +14,6 @@ minio-env/data/.minio.sys
 
 minio-env/data/
 
+# Secrets: only the template is committed
+.env
+*.key

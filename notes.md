@@ -46,7 +46,7 @@ curl https://dl.min.io/client/mc/release/linux-amd64/mc \
 chmod +x $HOME/minio-binaries/mc
 export PATH=$PATH:$HOME/minio-binaries/
 
-mc alias set localminio https://127.0.0.1:9000 admin4030 SuperSecurePassword123! --insecure
+mc alias set localminio https://127.0.0.1:9000 "$MINIO_ROOT_USER" "$MINIO_ROOT_PASSWORD" --insecure
 ```
 
 2. Create a new bucket and enable server-side encryption (SSE) using a KMS key.
@@ -54,8 +54,8 @@ mc alias set localminio https://127.0.0.1:9000 admin4030 SuperSecurePassword123!
 mc mb localminio/hr-data --insecure
 mc mb localminio/finance-data --insecure
 
-mc admin user add localminio HR_User HRPwd123! --insecure
-mc admin user add localminio Finance_User FinPwd123! --insecure
+mc admin user add localminio HR_User "$HR_USER_PASSWORD" --insecure
+mc admin user add localminio Finance_User "$FINANCE_USER_PASSWORD" --insecure
 ```
 - We use the `mc` command-line tool to create buckets and manage users. The `--insecure` flag is used because we are using self-signed certificates for our MinIO server.
 - A bucket is a logical container for storing objects (files) in MinIO. By creating separate buckets for different departments (HR and Finance), we can enforce access control policies and ensure that only authorized users can access the data.
@@ -88,12 +88,12 @@ mc admin policy attach localminio finance-access --user Finance_User --insecure
 docker-compose down 
 ```
 
-- Add the KMS key to the docker-compose.yml file and restart the containers:
+- Set the KMS key in `minio-env/.env`, which docker-compose.yml reads, and restart the containers:
 ```yaml
 environment:
-      - MINIO_ROOT_USER=admin4030
-      - MINIO_ROOT_PASSWORD=SuperSecurePassword123!
-      - MINIO_KMS_SECRET_KEY=my-minio-key:K7MDENG/bPxRfiCYzU+z7aQxYx1EXAMPLEKEY=
+      - MINIO_ROOT_USER=${MINIO_ROOT_USER:?set in .env}
+      - MINIO_ROOT_PASSWORD=${MINIO_ROOT_PASSWORD:?set in .env}
+      - MINIO_KMS_SECRET_KEY=${MINIO_KMS_SECRET_KEY:?set in .env}
 ```
 
 - Restart the containers:
